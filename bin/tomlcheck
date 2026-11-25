@@ -1,0 +1,16 @@
+#!/usr/bin/env bash
+# tomlcheck - validate TOML files and report duplicate keys.
+set -u
+
+usage() {
+	printf 'usage: tomlcheck [options] FILE...\n'
+	printf '  -q, --quiet    print failing files only\n'
+	printf '  -s, --strict   treat warnings as failures\n'
+	printf '  -h, --help     show this help\n'
+}
+
+main() {
+	usage
+}
+
+main "$@"
