@@ -2,15 +2,87 @@
 # tomlcheck - validate TOML files and report duplicate keys.
 set -u
 
+script_dir=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)
+lib_dir="$script_dir/../lib"
+
+# shellcheck source=../lib/toml_scan.sh
+. "$lib_dir/toml_scan.sh"
+# shellcheck source=../lib/report.sh
+. "$lib_dir/report.sh"
+
+quiet=0
+strict=0
+files=()
+
 usage() {
-	printf 'usage: tomlcheck [options] FILE...\n'
-	printf '  -q, --quiet    print failing files only\n'
-	printf '  -s, --strict   treat warnings as failures\n'
-	printf '  -h, --help     show this help\n'
+	cat <<'EOF'
+usage: tomlcheck [options] FILE...
+
+options:
+  -q, --quiet    print failing files only
+  -s, --strict   treat warnings as failures
+  -h, --help     show this help
+  -V, --version  print the version
+EOF
+}
+
+parse_args() {
+	while [ "$#" -gt 0 ]; do
+		case "$1" in
+		-q | --quiet) quiet=1 ;;
+		-s | --strict) strict=1 ;;
+		-h | --help)
+			usage
+			exit 0
+			;;
+		-V | --version)
+			printf 'tomlcheck 0.3.0\n'
+			exit 0
+			;;
+		--)
+			shift
+			while [ "$#" -gt 0 ]; do
+				files+=("$1")
+				shift
+			done
+			break
+			;;
+		-*)
+			printf 'tomlcheck: unknown option %s\n' "$1" >&2
+			usage >&2
+			exit 2
+			;;
+		*) files+=("$1") ;;
+		esac
+		shift
+	done
 }
 
 main() {
-	usage
+	parse_args "$@"
+	if [ "${#files[@]}" -eq 0 ]; then
+		usage >&2
+		exit 2
+	fi
+	local total=0
+	local failed=0
+	local file=""
+	local status=0
+	for file in "${files[@]}"; do
+		total=$((total + 1))
+		if [ ! -f "$file" ]; then
+			report_missing "$file"
+			failed=$((failed + 1))
+			continue
+		fi
+		scan_file "$file"
+		status=$?
+		report_file "$file" "$status" "$quiet"
+		if [ "$status" -ne 0 ]; then
+			failed=$((failed + 1))
+		fi
+	done
+	report_summary "$total" "$failed" "$strict"
 }
 
 main "$@"
